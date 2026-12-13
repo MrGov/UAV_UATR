@@ -1,0 +1,22 @@
+# Local environments, caches and experiment output
+.venv/
+__pycache__/
+*.py[cod]
+/python/runs/
+*.pt
+*.log
+*.jsonl
+
+# Local editor settings
+.vscode/*
+!/.vscode/launch.json
+
+# Manuscripts and reference material
+/手稿/
+/参考文献/
+*.docx
+*.pdf
+
+# The Python solver only needs the original instance files
+/code/ar_uav-uatr_ma_v1.0/*
+!/code/ar_uav-uatr_ma_v1.0/map_ini/

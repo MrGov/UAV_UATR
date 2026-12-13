@@ -1,0 +1,40 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "UATR · 论文版单地图",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "python.paper.run",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "code/ar_uav-uatr_ma_v1.0/map_ini/map_30_1.txt",
+                "--seed", "1", "--instance-seed", "1",
+                "--population", "4", "--iterations", "2"
+            ]
+        },
+        {
+            "name": "UATR · 参数校准试跑（4次）",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "python.paper.calibrate",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "--configs", "C10", "C11",
+                "--maps", "code/ar_uav-uatr_ma_v1.0/map_ini/map_30_1.txt",
+                "--seeds", "1", "2", "--iterations", "1",
+                "--output", "python/runs/calibration-demo"
+            ]
+        },
+        {
+            "name": "UATR · L27 正式校准（1080次）",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "python.paper.calibrate",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        }
+    ]
+}
