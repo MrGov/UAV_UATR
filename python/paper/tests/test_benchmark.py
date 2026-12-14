@@ -162,8 +162,8 @@ class BenchmarkTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "column 5"):
                 read_map(root / "bad.txt", Random(1))
 
-    def test_workers_only_for_baselines(self):
-        for opts in (["--workers", "0"], ["--workers", "2", "--eda", "enhanced"]):
+    def test_workers_must_be_positive(self):
+        for opts in (["--workers", "0"], ["--workers", "-1", "--eda", "enhanced"]):
             with (
                 patch("sys.argv", ["benchmark", *opts, "--dry-run"]),
                 redirect_stderr(io.StringIO()) as err,
@@ -224,7 +224,13 @@ class BenchmarkTests(unittest.TestCase):
             self.assertTrue(
                 all(r["complete"] == "True" and r["runs"] == "2" for r in groups)
             )
-            execute(root / "eda", "--eda", "enhanced", "--reference", str(out))
+            execute(root / "eda", "--eda", "enhanced", "--workers", "2", "--reference", str(out))
+            plan = json.loads((root / "eda/plan.json").read_text())
+            self.assertEqual(plan["eda_config"], "C28")
+            self.assertEqual(plan["jobs"][0]["parameters"], dict(
+                population=12, eda_alpha=0.3, replacement_rate=0.5, exploration_prob=0.2,
+                discount_gamma=0.8, adam_lr=0.003,
+            ))
             self.assertTrue((root / "eda/paired.csv").exists())
 
     def test_resume_and_pairing(self):

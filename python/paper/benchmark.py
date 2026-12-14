@@ -51,6 +51,8 @@ def fingerprint(eda):
     ]
     if eda:
         sources.extend(HERE / f"{name}.py" for name in ("solver", "learn", "enhanced"))
+        if eda == "field":
+            sources.append(HERE / "field_search.py")
     else:
         sources.extend(sorted((HERE / "baselines").glob("*.py")))
     return {
@@ -462,13 +464,13 @@ def run_batch(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--eda", choices=["full", "enhanced"], help="Only run the selected EDA version"
+        "--eda", choices=["full", "enhanced", "field"], help="Only run the selected EDA version"
     )
     parser.add_argument(
         "--reference", type=Path, help="Completed external batch to pair with --eda"
     )
-    parser.add_argument("--config", default="C01")
-    parser.add_argument("--design", type=Path, default=HERE / "calibration_L27.csv")
+    parser.add_argument("--config", help="Default: C28 for enhanced/field, C01 for full or custom designs")
+    parser.add_argument("--design", type=Path)
     parser.add_argument(
         "--maps", type=Path, nargs="+", help="Default: all TXT files in map_ini"
     )
@@ -480,7 +482,7 @@ def main():
         "--workers",
         type=int,
         default=1,
-        help="Concurrent single-threaded baseline trials (default: 1, serial)",
+        help="Concurrent single-threaded solver trials (default: 1, serial)",
     )
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument(
@@ -489,8 +491,10 @@ def main():
     args = parser.parse_args()
     if args.workers < 1:
         parser.error("--workers must be positive")
-    if args.eda and args.workers != 1:
-        parser.error("--workers > 1 is only supported for external baselines")
+    if args.config is None:
+        args.config = "C28" if args.eda in ("enhanced", "field") and args.design is None else "C01"
+    if args.design is None:
+        args.design = HERE / ("final_C28.csv" if args.config == "C28" else "calibration_L27.csv")
     if args.maps is None:
         args.maps = discover_maps(MAPS)
     if args.reference and not args.eda:
@@ -499,7 +503,8 @@ def main():
         args.output = (
             HERE.parent
             / "runs"
-            / (f"eda-{args.eda}" if args.eda else "paper-baselines")
+            / (f"eda-{args.eda}-C28" if args.eda in ("enhanced", "field") and args.config == "C28"
+               else f"eda-{args.eda}" if args.eda else "paper-baselines")
         )
     if args.seconds is not None and not 0 < args.seconds < float("inf"):
         parser.error("Use positive finite seconds")

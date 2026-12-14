@@ -12,7 +12,9 @@ __pycache__/
 !/.vscode/launch.json
 
 # Manuscripts and reference material
+/配图/
 /手稿/
+/对比算法文献/
 /参考文献/
 *.docx
 *.pdf

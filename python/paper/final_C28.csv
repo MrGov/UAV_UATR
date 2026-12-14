@@ -1,0 +1,2 @@
+config_id,population,eda_alpha,replacement_rate,exploration_prob,discount_gamma,adam_lr
+C28,12,0.3,0.5,0.2,0.8,0.003

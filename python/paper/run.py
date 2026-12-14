@@ -16,6 +16,7 @@ from .baselines import BASELINES
 from .baselines.common import POLICIES
 from .baselines.settings import settings
 from .enhanced import EnhancedSolver
+from .field_search import FieldSolver
 from .schedule import (
     deadline_for,
     ENDURANCE,
@@ -144,6 +145,8 @@ def run_once(
         solver = BASELINES[variant](
             points, seed, params.population, policy=baseline_policy
         )
+    elif variant == "field":
+        solver = FieldSolver(points, seed, variant=variant, **asdict(params))
     elif variant == "enhanced":
         solver = EnhancedSolver(points, seed, variant=variant, **asdict(params))
     elif variant in ("full", "rule", "uniform"):
@@ -216,7 +219,7 @@ def main():
     parser.add_argument("--instance-seed", type=int, default=1)
     parser.add_argument(
         "--variant",
-        choices=("full", "enhanced", "rule", "uniform", *BASELINES),
+        choices=("full", "enhanced", "field", "rule", "uniform", *BASELINES),
         default="full",
     )
     parser.add_argument("--baseline-policy", choices=POLICIES, default="random")

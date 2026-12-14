@@ -23,7 +23,7 @@ python -m python.paper.benchmark --workers 16 --dry-run
 
 ## 选择并行度
 
-每次求解占用一个工作进程，进程内 PyTorch 和常用数学库限制为单计算线程。主进程分配任务、校验轨迹和写入结果。每次求解从初始化求解器开始计时，排队和进程启动不占用 2N 秒。只需运行一条命令。省略 `--workers` 仍为串行，EDA-UATR 的校准和求解未启用并行。
+每次求解占用一个工作进程，进程内 PyTorch 和常用数学库限制为单计算线程。主进程分配任务、校验轨迹和写入结果。每次求解从初始化求解器开始计时，排队和进程启动不占用 2N 秒。省略 `--workers` 仍为串行，正式 EDA-UATR 求解也支持多进程。
 
 | 服务器可用资源 | 建议参数 | 纯求解时间的理想下限 |
 |---|---|---|
@@ -80,11 +80,13 @@ wc -l python/runs/paper-baselines/{instances,runs,by_map}.csv
 
 ## 后续配对 EDA-UATR
 
-外部实验全部完成后再执行。以下使用增强版和示例配置 C01。若已确定其他配置，请同时修改配置编号与输出目录。先带 --dry-run 验证参考批次，通过后启动。200 次求解的总计时预算为 5 小时。
+正式实验采用 [C28](../final_C28.csv)，保留 Top50、signed Actor 和批量训练。C28 取自 L27 主效应推荐水平，未作为 L27 中的独立组合测试。使用已有 CPU 版 PyTorch 环境，在 UATR-final-C28 根目录执行以下命令。check 回放核查 1000 条基线记录，smoke 仅对两种规模各试跑 12 秒并单独保存。run 使用 14 进程，40 个算例各运行 5 次，总计时预算为 5 核时。续跑时保持进程数和代码不变，确认旧进程已退出后重复 run 命令。正式输出目录为 `python/runs/eda-enhanced-C28`。
 
 ```bash
-.venv/bin/python -m python.paper.benchmark --eda enhanced --config C01 --reference python/runs/paper-baselines --output python/runs/eda-enhanced-C01 --dry-run
-nohup .venv/bin/python -u -m python.paper.benchmark --eda enhanced --config C01 --reference python/runs/paper-baselines --output python/runs/eda-enhanced-C01 >> eda.log 2>&1 < /dev/null &
+bash python/paper/final.sh check
+bash python/paper/final.sh smoke
+nohup bash python/paper/final.sh run >> eda.log 2>&1 < /dev/null &
+tail -f eda.log
 ```
 
 EDA 目录同样有 runs.csv、by_map.csv，另有 paired.csv 和 summary.csv。配对依据包括实例内容、实例种子、优化种子和时间预算。paired.csv 的 eda_minus_baseline 为同一算例两种方法各 5 次的平均面积之差，正值表示 EDA-UATR 更优。按规模统计时先按 task_size 分组，每种算法每个规模有 20 个算例。各规模前 4 组曾用于校准，报告全量结果时请注明。
