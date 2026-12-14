@@ -1,15 +1,21 @@
 """Run one seeded instance and emit a replayable result as JSON."""
 
 import argparse
+from collections import Counter
 from dataclasses import asdict, fields
 from hashlib import sha256
 import json
 from math import hypot, isclose
 from pathlib import Path
 from random import Random
+import re
 from time import perf_counter
 
 import torch
+from .baselines import BASELINES
+from .baselines.common import POLICIES
+from .baselines.settings import settings
+from .enhanced import EnhancedSolver
 from .schedule import (
     DEADLINE,
     ENDURANCE,
@@ -23,6 +29,31 @@ from .schedule import (
 )
 from .model import replay
 from .solver import Parameters, Solver
+
+
+INSTANCE_COLUMNS = (
+    "instance",
+    "task_size",
+    "instance_no",
+    "type_0_only",
+    "type_1_only",
+    "either_type",
+)
+
+
+def instance_info(path, points):
+    match = re.fullmatch(r"map_(\d+)_(\d+)", path.stem, re.IGNORECASE)
+    if match and int(match[1]) != len(points):
+        raise ValueError(f"{path.name}: expected {match[1]} tasks, got {len(points)}")
+    counts = Counter(p.types for p in points)
+    return dict(
+        instance=path.stem,
+        task_size=len(points),
+        instance_no=int(match[2]) if match else None,
+        type_0_only=counts[(0,)],
+        type_1_only=counts[(1,)],
+        either_type=counts[(0, 1)],
+    )
 
 
 def checked_result(points, best):
@@ -92,17 +123,88 @@ def instance_hash(points, stations=SUPPLY_STATIONS):
     return sha256(json.dumps([config, instance], sort_keys=True).encode()).hexdigest()
 
 
-def run_once(points, seed, params, *, iterations=None, seconds=None, variant="full"):
+def run_once(
+    points,
+    seed,
+    params,
+    *,
+    iterations=None,
+    seconds=None,
+    variant="full",
+    baseline_policy="random",
+):
     """Time a fresh solver, then independently verify its incumbent."""
     if iterations is None and seconds is None:
         raise ValueError("A stopping budget is required")
     torch.set_num_threads(1)
     start = perf_counter()
-    solver = Solver(points, seed, variant=variant, **asdict(params))
+    if variant in BASELINES:
+        solver = BASELINES[variant](
+            points, seed, params.population, policy=baseline_policy
+        )
+    elif variant == "enhanced":
+        solver = EnhancedSolver(points, seed, variant=variant, **asdict(params))
+    elif variant in ("full", "rule", "uniform"):
+        solver = Solver(points, seed, variant=variant, **asdict(params))
+    else:
+        raise ValueError(f"Unknown solver: {variant}")
     deadline = start + seconds if seconds is not None else float("inf")
-    best, gens = solver.run(iterations if iterations is not None else float("inf"), deadline)
+    best, gens = solver.run(
+        iterations if iterations is not None else float("inf"), deadline
+    )
     elapsed = perf_counter() - start
     return checked_result(points, best), gens, elapsed
+
+
+def result_row(
+    path,
+    points,
+    instance_seed,
+    seed,
+    variant,
+    params,
+    iterations,
+    seconds,
+    baseline_policy="random",
+    repeat=1,
+):
+    info = instance_info(path, points)
+    digest = instance_hash(points)
+    checked, gens, elapsed = run_once(
+        points,
+        seed,
+        params,
+        iterations=iterations,
+        seconds=seconds,
+        variant=variant,
+        baseline_policy=baseline_policy,
+    )
+    return dict(
+        **info,
+        map=path.name,
+        repeat=repeat,
+        instance_seed=instance_seed,
+        instance_hash=digest,
+        supply_stations=SUPPLY_STATIONS,
+        seed=seed,
+        variant=variant,
+        **(
+            dict(
+                population=params.population,
+                baseline_policy=baseline_policy,
+                baseline_settings=settings(variant, points, params.population),
+            )
+            if variant in BASELINES
+            else asdict(params)
+        ),
+        iterations=iterations,
+        budget_seconds=seconds,
+        generations=gens,
+        elapsed_seconds=elapsed,
+        area=checked.score,
+        sequence=[p.id for p in checked.seq],
+        paths=[[asdict(v) for v in u.path] for u in checked.fleet],
+    )
 
 
 def main():
@@ -110,13 +212,29 @@ def main():
     parser.add_argument("map", type=Path)
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--instance-seed", type=int, default=1)
-    parser.add_argument("--variant", choices=("full", "rule", "uniform"), default="full")
+    parser.add_argument(
+        "--variant",
+        choices=("full", "enhanced", "rule", "uniform", *BASELINES),
+        default="full",
+    )
+    parser.add_argument("--baseline-policy", choices=POLICIES, default="random")
     for field in fields(Parameters):
-        parser.add_argument("--" + field.name.replace("_", "-"), type=field.type, default=field.default)
+        parser.add_argument(
+            "--" + field.name.replace("_", "-"),
+            type=field.type,
+            default=None if field.name == "population" else field.default,
+        )
     budget = parser.add_mutually_exclusive_group()
     budget.add_argument("--iterations", type=int)
     budget.add_argument("--seconds", type=float)
     a = parser.parse_args()
+    points = read_map(a.map, Random(a.instance_seed))
+    if a.population is None:
+        a.population = (
+            settings(a.variant, points)["population"]
+            if a.variant in BASELINES
+            else Parameters().population
+        )
     try:
         params = Parameters(**{f.name: getattr(a, f.name) for f in fields(Parameters)})
     except ValueError as exc:
@@ -127,28 +245,18 @@ def main():
         parser.error("--iterations must be positive")
     if a.seconds is not None and not 0 < a.seconds < float("inf"):
         parser.error("--seconds must be positive and finite")
-    points = read_map(a.map, Random(a.instance_seed))
-    digest = instance_hash(points)
-    checked, gens, elapsed = run_once(
-        points, a.seed, params, iterations=a.iterations, seconds=a.seconds, variant=a.variant
-    )
     print(
         json.dumps(
-            dict(
-                map=a.map.name,
-                instance_seed=a.instance_seed,
-                instance_hash=digest,
-                supply_stations=SUPPLY_STATIONS,
-                seed=a.seed,
-                variant=a.variant,
-                **asdict(params),
-                iterations=a.iterations,
-                budget_seconds=a.seconds,
-                generations=gens,
-                elapsed_seconds=elapsed,
-                area=checked.score,
-                sequence=[p.id for p in checked.seq],
-                paths=[[asdict(v) for v in u.path] for u in checked.fleet],
+            result_row(
+                a.map,
+                points,
+                a.instance_seed,
+                a.seed,
+                a.variant,
+                params,
+                a.iterations,
+                a.seconds,
+                a.baseline_policy,
             )
         )
     )

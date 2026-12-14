@@ -21,6 +21,14 @@ $$
 
 同田各点共享同一个 y_f。选择某块田后，其每个子点都必须由兼容机组完成全部工作量；任一子点不可完成时，整田无法计分。这里的关联含义是全有或全无，可以由不同飞机异时完成。
 
+## 药液容量与有效喷洒时间
+
+设药箱容量为 $Q$（L），单位面积耗液量为 $\rho$（L/m²），作业效率为 $r$（m²/s）。处理面积 $A_i$ 所需的累计有效喷洒时间为 $A_i/r$，耗液量为 $\rho A_i$。多机协作时各机的有效喷洒时间相加，地块的实际完成时刻还取决于各机到达及补给时间。
+
+满箱和剩余药液量 $q_{ik}$ 分别对应 $V=Q/(\rho r)$ 和 $v_{ik}=q_{ik}/(\rho r)$ 秒。两种表达通过常数比例互换，以下资源递推仍使用秒。
+
+基准实验固定 $B=1200$ s、$V=1800$ s。[当前实现](../schedule.py#L12)按每面积单位 1 m² 解释，取 $Q=10.8$ L、$\rho=20/10000$ L/m²、$r=3$ m²/s 即得到相同的时间参数。这是一组等价基准参数，未据此推断实机规格。由于飞行也消耗电量且两种资源同时补满，本组算例始终先受到续航限制。药量主导的情形留待独立的敏感性实验。
+
 ## 路线与资源传递
 
 用二元 D_ik 表示 k 从始发基地直达 i，X_ijk 表示由 i 接着服务 j，U_k 表示出动。只生成 k 对两端都兼容的弧，不含自环。连续公共序号 h_i∈[0,|I|] 消除环，并保证可以恢复全局任务优先序。
@@ -68,7 +76,7 @@ $$
 
 ```powershell
 python -m python.paper.mip --seconds 60 --export field-model.lp
-python -m unittest -v python.paper.test_mip
+python -m unittest -v python.paper.tests.test_mip
 python -m python.paper.mip code/ar_uav-uatr_ma_v1.0/map_ini/map_30_1.txt --instance-seed 1 --seconds 60
 ```
 

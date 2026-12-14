@@ -1,8 +1,8 @@
 import unittest
 from dataclasses import replace
-from .exact import tiny_optimum
-from .mip import demo, solve, build, GRB
-from .schedule import Point
+from ..exact import tiny_optimum
+from ..mip import demo, solve, build, GRB
+from ..schedule import Point
 
 
 class ModelTests(unittest.TestCase):

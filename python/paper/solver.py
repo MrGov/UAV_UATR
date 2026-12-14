@@ -119,7 +119,13 @@ class Solver:
                 weight = alpha * counts[j] / ((j + 1) * len(elites))
                 self.q[j] = ((1 - alpha) * self.q[j] + weight).clamp_min(1e-12)
         if self.model is not None:
-            train_elites(self.model, self.opt, self.points, elites, self.params.discount_gamma)
+            self.train_population(elites)
+
+    def train_population(self, elites):
+        train_elites(self.model, self.opt, self.points, elites, self.params.discount_gamma)
+
+    def insertion_team(self, p, prefix):
+        return tuple(self.team(p, prefix, "learn"))
 
     def insert_field(self, sol, group, tail=False):
         order = list(sol.seq)
@@ -133,7 +139,7 @@ class Solver:
             p = self.points[j]
             weights = self.q[min(slot, self.length - 1), j].tolist()
             p = replace(p, count=self.rng.choices(range(1, len(TYPES) + 1), weights)[0])
-            order.insert(slot, replace(p, assigned=tuple(self.team(p, prefix, "learn"))))
+            order.insert(slot, replace(p, assigned=self.insertion_team(p, prefix)))
         return replay(order, self.points)
 
     def improve(self, sol):
@@ -174,6 +180,7 @@ class Solver:
         return sol
 
     def run(self, iterations, deadline=float("inf")):
+        self.training_deadline = deadline
         best = Schedule()
 
         def record(s):

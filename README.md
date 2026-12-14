@@ -9,7 +9,7 @@ Python 实现、数学模型和测试位于 [python/paper](python/paper/README.m
 使用 Python 3.10 或更高版本和 PyTorch，在仓库根目录执行以下命令。仅运行数学规划模型时需要额外安装 gurobipy 并配置相应许可。
 
 ```powershell
-python -m unittest python.paper.test_paper
+python -m unittest python.paper.tests.test_paper
 python -m python.paper.run code/ar_uav-uatr_ma_v1.0/map_ini/map_30_1.txt --seed 1 --population 4 --iterations 1
 python -m python.paper.calibrate --dry-run
 ```

@@ -10,10 +10,17 @@ SUPPLY_STATIONS = ((500, 500), (1500, 500), (500, 1500), (1500, 1500))
 SUPPLY_DISTANCE_SCALE = hypot(500, 500)  # Center to corner of a 1,000-unit grid cell.
 DEADLINE = 10000
 ENDURANCE = 1200
-VOLUME = 1800
 FLIGHT_SPEED = 10
-WORK_RATE = 3
+WORK_RATE = 3  # m²/s under the benchmark area convention
+TANK_CAPACITY_L = 10.8
+APPLICATION_L_PER_HA = 20
+# Preserve the integer time unit in the archived instance hashes.
+VOLUME = TANK_CAPACITY_L * 10000 / (APPLICATION_L_PER_HA * WORK_RATE)
+if VOLUME.is_integer():
+    VOLUME = int(VOLUME)
 TYPES = (0,) * 7 + (1,) * 8
+# main.cpp reads column five as an eligibility code. Code 2 permits either type.
+ALLOWED_TYPES = {0: (0,), 1: (1,), 2: (0, 1)}
 
 
 def f32(value):
@@ -70,6 +77,8 @@ def read_map(path, rng, *, stations=SUPPLY_STATIONS):
     points = []
     for line in Path(path).read_text().splitlines():
         x, y, area, limit, kind, *_ = line.split()
+        if int(kind) not in ALLOWED_TYPES:
+            raise ValueError(f"{path}:{len(points)+1}: invalid UAV type code {kind!r} in column 5")
         # std::stol reads the integer prefix of the supplied decimal coordinates.
         points.append(
             Point(
@@ -78,7 +87,7 @@ def read_map(path, rng, *, stations=SUPPLY_STATIONS):
                 int(float(y)),
                 int(float(area)),
                 int(limit),
-                ((0,), (1,), (0, 1))[int(kind)],
+                ALLOWED_TYPES[int(kind)],
             )
         )
     if not points:

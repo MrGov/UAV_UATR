@@ -1,4 +1,4 @@
-"""Run the full EDA-UATR solver on paired instances and optimization seeds."""
+"""Calibrate enhanced Top50 or the original full EDA-UATR on paired seeds."""
 
 import argparse
 import csv
@@ -9,7 +9,8 @@ from pathlib import Path
 from random import Random
 from statistics import mean
 
-from .schedule import read_map
+from .enhanced import DEFAULT_ACTOR, DEFAULT_TRAIN_FRACTION
+from .schedule import read_map, ENDURANCE, VOLUME, TANK_CAPACITY_L, APPLICATION_L_PER_HA, WORK_RATE
 from .run import instance_hash, run_once
 from .solver import Parameters
 
@@ -106,6 +107,13 @@ def summarize(output, rows, configs):
 
 
 def calibrate(args):
+    # Keep the historic full CSV schema so old full runs can still be resumed.
+    metadata = dict(
+        variant="enhanced", training="batch", actor=DEFAULT_ACTOR,
+        train_fraction=DEFAULT_TRAIN_FRACTION, endurance_s=ENDURANCE, spray_s=VOLUME,
+        tank_l=TANK_CAPACITY_L, application_l_per_ha=APPLICATION_L_PER_HA,
+        work_rate_m2_s=WORK_RATE,
+    ) if args.variant == "enhanced" else {}
     configs = load_design(args.design)
     if args.configs:
         if len(set(args.configs)) != len(args.configs) or not set(args.configs) <= configs.keys():
@@ -129,10 +137,12 @@ def calibrate(args):
             order.shuffle(names)
             for name in names:
                 plan.append(dict(
+                    **metadata,
                     config_id=name, **asdict(configs[name]), map=path.name, map_size=len(points),
                     instance_seed=args.instance_seed, instance_hash=digest, seed=seed,
                     iterations=args.iterations or "", budget_seconds=seconds or "",
                 ))
+    print(args.variant, metadata, flush=True)
     print(f"{len(configs)} configurations x {len(instances)} maps x {len(args.seeds)} seeds"
           f" = {len(plan)} runs. Output: {args.output}", flush=True)
     if args.iterations is None:
@@ -160,6 +170,7 @@ def calibrate(args):
             sol, gens, elapsed = run_once(
                 points, job["seed"], configs[name], iterations=args.iterations,
                 seconds=job["budget_seconds"] or None,
+                variant=args.variant,
             )
             row.update(area=sol.score, generations=gens, elapsed_seconds=elapsed)
             write_csv(path, rows)
@@ -174,12 +185,16 @@ def main():
     parser.add_argument("--maps", nargs="+", type=Path, default=DEFAULT_MAPS)
     parser.add_argument("--instance-seed", type=int, default=1)
     parser.add_argument("--seeds", nargs="+", type=int, default=[1, 2, 3, 4, 5])
-    parser.add_argument("--output", type=Path, default=HERE.parent / "runs/calibration")
+    parser.add_argument("--variant", choices=("enhanced", "full"), default="enhanced")
+    parser.add_argument("--output", type=Path)
     parser.add_argument("--dry-run", action="store_true", help="Validate the plan without solving")
     budget = parser.add_mutually_exclusive_group()
     budget.add_argument("--iterations", type=int)
     budget.add_argument("--seconds", type=float, help="Default: 2 seconds per subfield")
     args = parser.parse_args()
+    if args.output is None:
+        folder = "calibration-top50" if args.variant == "enhanced" else "calibration"
+        args.output = HERE.parent / "runs" / folder
     if len(set(args.seeds)) != len(args.seeds):
         parser.error("Use distinct optimization seeds")
     if args.iterations is not None and args.iterations < 1:

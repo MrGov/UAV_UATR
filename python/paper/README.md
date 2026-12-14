@@ -1,5 +1,19 @@
 # 资源受限的多植保无人机协同调度
 
+## 实验入口
+
+从项目根目录运行。当前 Windows 机制验证在 VS Code 中按“预览计划 → 运行或续跑 → 复核与汇总”操作。续跑时进程数须与原计划一致。已有批次请勿覆盖。
+
+| 用途 | 入口与说明 |
+|---|---|
+| 网络机制验证 | [试验设计](UATR_STUDY.md) · [运行](uatr_study.py) · [复核](uatr_report.py) |
+| 五种外部算法与配对实验 | [参数与命令](docs/BASELINES.md) · [Ubuntu](docs/UBUNTU.md) · [批处理](benchmark.py) · [算法源码](baselines/) |
+| 单次求解与轨迹审计 | [单次运行](run.py) · [独立检查](audit.py) |
+| 数学规划与微型算例 | [模型说明](docs/MIP.md) · [Gurobi](mip.py) · [穷举](exact.py) |
+| 测试和早期试验 | [自动化测试](tests/) · [历史试验归档](archive/README.md) |
+
+当前 `enhanced` 按整田完成面积选取前 50% 的保留个体，人数向上取整，每条轨迹批量训练一次。Actor 沿用带符号的 TD 加权 BCE。EDA 分布仍用全部保留个体更新。L27 默认使用该版本，原逐点版本可用 `--variant full`。结果统一保存在 `python/runs/`，不与源码混放。
+
 ## 问题与决策
 
 一块农田可分为多个作业点。调度器选择要完成的整田、各点接受哪些无人机、每架飞机访问各点的顺序。多机可在不同时间到达同一点并共同完成喷洒。在共同作业期限内最大化完整完成的农田面积。地图提供点级任务，田块内部的覆盖航线已抽象为工作量。
@@ -11,7 +25,9 @@ $$
 \qquad z_i=y_f\quad(i\in G_f).
 $$
 
-解编码为无重复的任务子序列和每个点的机组。每机路径由该子序列中分给它的点按序构成，可为空。点 i 的机组大小最多是地图给出的协作上限，且所有机型满足药剂兼容性。资源单位为秒：满续航 B=1200，满药量可持续喷洒 V=1800，飞行速度 10，单机喷洒率 r=3 面积单位/秒，作业期限 T=10000 秒。地图中心坐标按原入口取整。15 架飞机分为 7、8 两类。
+解编码为无重复的任务子序列和每个点的机组。每机路径由该子序列中分给它的点按序构成，可为空。点 i 的机组大小最多是地图给出的协作上限，且所有机型满足药剂兼容性。资源单位为秒：满续航 B=1200，满药量可持续喷洒 V=1800，飞行速度 10，单机喷洒率 r=3 m²/s，作业期限 T=10000 秒。地图中心坐标按原入口取整。15 架飞机分为 7、8 两类。
+
+[物理参数](schedule.py#L12)以续航 1200 秒为输入。药箱 10.8 L，单位施药量 20 L/ha，有效喷洒耗液速率为 20 × 3 / 10000 = 0.006 L/s，满箱可喷洒 1800 秒。两种机型共用这组基准参数。详见[数学模型](docs/MIP.md#药液容量与有效喷洒时间)。
 
 ## 服务时间与资源递推
 
@@ -43,13 +59,13 @@ $$
 
 ## L27 参数校准
 
-在 VS Code 打开项目根目录 `UAV_UATR`，选择安装了 PyTorch 的 Python 环境。可在“运行和调试”中先选“UATR · 参数校准试跑（4次）”，再选“UATR · L27 正式校准（1080次）”。限时实验建议用 Ctrl+F5 无调试运行，或直接在终端运行以下命令。
+在 VS Code 打开项目根目录 `UAV_UATR`，选择安装了 PyTorch 的 Python 环境。可在“运行和调试”中先选“UATR · Top50 参数校准试跑（4次）”，再选“UATR · Top50 L27 正式校准（1080次）”。限时实验建议用 Ctrl+F5 无调试运行，或直接在终端运行以下命令。
 
-**第一步，检查计划并试跑。** 第一条命令只检查计划。第二条命令在一张地图上运行两个组合、两个优化种子，每次一代，结果单独保存在 `python/runs/calibration-demo`。
+**第一步，检查计划并试跑。** 第一条命令只检查计划。第二条命令在一张地图上运行两个组合、两个优化种子，每次一代，结果单独保存在 `python/runs/calibration-top50-demo`。
 
 ```powershell
 python -m python.paper.calibrate --dry-run
-python -m python.paper.calibrate --configs C10 C11 --maps code/ar_uav-uatr_ma_v1.0/map_ini/map_30_1.txt --seeds 1 2 --iterations 1 --output python/runs/calibration-demo
+python -m python.paper.calibrate --configs C10 C11 --maps code/ar_uav-uatr_ma_v1.0/map_ini/map_30_1.txt --seeds 1 2 --iterations 1 --output python/runs/calibration-top50-demo
 ```
 
 **第二步，运行正式校准。**
@@ -58,9 +74,9 @@ python -m python.paper.calibrate --configs C10 C11 --maps code/ar_uav-uatr_ma_v1
 python -m python.paper.calibrate
 ```
 
-[正交表](calibration_L27.csv) 包含 27 组参数，C01 为原默认值。默认使用 30 点和 60 点地图各前 4 张，实例种子为 1，优化种子为 1 至 5。每个地图与优化种子组合内按固定随机顺序运行全部配置，每次重新建立求解器和网络。每次预算为作业点数的 2 倍秒，即 60 或 120 秒。串行共 1080 次，预算合计 27 小时，另有回放、写盘及限时收尾开销。后续算法比较请另选测试地图。
+[正交表](calibration_L27.csv) 包含 27 组参数，C01 为原默认值。默认使用 30 点和 60 点地图各前 4 张，实例种子为 1，优化种子为 1 至 5。每个地图与优化种子组合内按固定随机顺序运行全部配置，每次重新建立求解器和网络。每次预算为作业点数的 2 倍秒，即 60 或 120 秒。串行共 1080 次，预算合计 27 小时，另有回放、写盘及限时收尾开销。正式比较使用 map_ini 全部地图，包含这 8 张校准图。报告全算例结果时应注明校准图重叠。
 
-**查看结果和续跑。** 正式输出位于 `python/runs/calibration`。每次求解通过回放校验后更新一次 `runs.csv`。中断后用原命令续跑，已保存的任务自动跳过。运行期间请用副本查看 CSV，避免 Excel 或 WPS 锁定原文件。更换设计表、地图、种子、预算或求解器版本时，请用 `--output` 指定新目录。可用 `--design` 读取同列名的新表，用 `--instance-seed` 指定关联组种子，用 `--seconds` 或 `--iterations` 覆盖默认预算。
+**查看结果和续跑。** 正式输出位于 `python/runs/calibration-top50`。每次求解通过回放校验后更新一次 `runs.csv`。中断后用原命令续跑，已保存的任务自动跳过。运行期间请用副本查看 CSV，避免 Excel 或 WPS 锁定原文件。更换设计表、地图、种子、预算或求解器版本时，请用 `--output` 指定新目录。可用 `--design` 读取同列名的新表，用 `--instance-seed` 指定关联组种子，用 `--seconds` 或 `--iterations` 覆盖默认预算。
 
 | 文件 | 用途 |
 |---|---|
@@ -92,7 +108,7 @@ python -m python.paper.run code/ar_uav-uatr_ma_v1.0/map_ini/map_30_1.txt --popul
 在工作区根目录和已安装 PyTorch 的环境中执行：
 
 ```powershell
-python -m unittest -v python.paper.test_paper
+python -m unittest -v python.paper.tests.test_paper
 python -m python.paper.run code/ar_uav-uatr_ma_v1.0/map_ini/map_30_1.txt --seed 1 --instance-seed 1 --population 4 --iterations 2
 ```
 
@@ -101,29 +117,48 @@ python -m python.paper.run code/ar_uav-uatr_ma_v1.0/map_ini/map_30_1.txt --seed 
 | 组别 | 改变的机制 | 可回答的问题 |
 |---|---|---|
 | full | EDA + UATR + 局部搜索 | 完整方法取得什么可行面积 |
+| enhanced | EDA + UATR + 局部搜索，增加可达筛选、机数下界、失败修复及局部回退 | 检查这组改动对面积和耗时的合并影响 |
 | rule | 用预计到达时间排序替代 UATR，免训练；保留 EDA 建议人数和局部搜索 | 同一算时下学习分机能否补偿训练成本 |
 | uniform | 关闭点与机数的 Q 更新，保留可采样长度调整、UATR 和局部搜索 | 学到的分布相对于均匀采样是否有收益 |
 
-对所有方法固定相同实例哈希与算时，对每张地图做多个独立优化种子。先按地图汇总种子结果，再比较配对的地图差值。固定迭代预算可作为次要实验，用来区分每轮解质量与每秒可搜索轮数。外部基线优先复现已有 L-MA 的协作数学习和知识分配，在共享解码器上运行并标记为适配版；第二个候选为迭代贪婪的破坏与重建。已有数学式、局部可行性核查和微型精确枚举可以用于方法章；跨算法优势与泛化结论要等独立算法复现和全规模比较。
+对所有方法固定相同实例哈希与算时，对每张地图做多个独立优化种子。先按地图汇总种子结果，再比较配对的地图差值。固定迭代预算可用于核验流程。各方法每代工作量不同，不能据此推断相同算时下的优势。
 
+### EDA-UATR 的分机与修复实验
 
-## 历史预实验记录（随机补给距离）
+[增强版](enhanced.py)沿用原始 EDA 更新、UATR 在线训练和局部搜索。初始化、采样和局部插入都先过滤不兼容或到达后无法飞往补给站的飞机。对点 i，机数下界取 ⌈Aᵢ/(rT)⌉，即忽略飞行及补给耗时仍必需的机数。同一田内不同点可由不同机组完成，不能将整田总工作量直接套到每个点上。
 
-下列结果来自四站布局启用前的算例。新运行在 JSON 中记录 supply_stations。回放工具对缺少该字段的历史结果恢复当时的随机距离，正式比较请使用四站布局重新运行。
+先按原模式随机、按到达时间或按网络评分选机。失败后才按最早到达顺序以同人数重试，再失败时尝试可用上限。整田失败时保留该田首次出现前的路径和资源，移除该田并重新调度受影响的后缀。这会改变随机数消耗和搜索轨迹。单独运行用 `--variant enhanced`。单次运行命令省略版本时仍使用 full。L27 默认使用 enhanced。
 
-种群 4，地图 map_30_1 与 map_60_1，实例种子 1，优化种子 1、2。每种预算均包含 12 个独立启动的求解任务。表内为两个优化种子的完成面积均值。等代数试验中，完整方法与规则分机的耗时在 30 点上分别约 8 秒和 1 秒，在 60 点上分别约 12 秒和 3 秒。
+### 五种外部算法的整体比较
 
-| 预算 | 地图 | full | rule | uniform |
-|---|---|---:|---:|---:|
-| 12 秒 | 30_1 | 421477.5 | 428518 | 420283.5 |
-| 12 秒 | 60_1 | 419337 | 420467 | 414432 |
-| 4 代 | 30_1 | 420998.5 | 417303.5 | 417140.5 |
-| 4 代 | 60_1 | 419337 | 415654 | 414432 |
+**先运行外部算法，稍后再配对 EDA-UATR**。使用[正式批处理与参数表](docs/BASELINES.md)和 [benchmark.py](benchmark.py)。默认只运行五种外部算法，自动读取 map_ini 下全部 40 张图、每图 5 个优化种子，共 1000 次，预算 25 小时。单次只用 2N 秒停止。机型定义见[第 5 列与机队配置](docs/BASELINES.md#机型和作业点的匹配)。支持断点续跑。下方 compare.py 用于六种方法在同一批中运行，输出目录必须为空。
 
-固定代数时 full 相对 rule 三胜一平，固定时间时三负一平。样本量为两张地图，本地开发期间有其他检查进程。正式实验需固定运行环境、预先确定算时、调参与测试地图分开并扩展实例数。独立复核两份原始记录可执行：
+[原文流程与适配细节](../../对比算法文献/复现前评估.md)列出了每种方法保留的操作及简化。五种实现都在 [baselines](baselines) 下，使用与 full 相同的资源模型。它们按整田排列搜索，在田内连续提交子点，默认随机选机。full 保留原有逐点选机与任务顺序。LEMO-Dist 用距离计算亲和度，省略了监督学习。PGA-VNS 串行运行各子种群。
+
+| 外部适配策略 | 初始建议机数 | 分机与失败修复 |
+|---|---|---|
+| `--baseline-policy random`（默认） | 每田从 1 到各点兼容协作上限的最大值均匀抽取 | 按本点上限与可达数截断，逐架无放回随机抽取兼容可达飞机。失败且有备选时换一架，仍失败则整田回退。 |
+| `--baseline-policy arrival`（原适配） | 以整田工作量估算下界 | 按到达时间选机，失败时尝试扩大至上限。AEDGA 拆尾段时也可扩大机组。 |
+
+随机抽机次序由优化种子、子点编号和已接纳点数确定，重算相同前缀时不会重新洗牌。保留各论文的搜索算子，包括 SEAA 的负载平衡和 AEDGA 的工作量排序。建议对同一批实例同时报告两种策略，单独比较 full 与 enhanced 时固定基线策略，避免将外部适配的影响计为自身改进。
+
+单独运行时，`--variant` 可选 `lemo-dist`、`pga-vns`、`seaa`、`aaco-nc` 和 `aedga`。外部算法按[论文参数](baselines/settings.py)自动取值。run.py 显式指定 `--population` 或 compare.py 指定 `--baseline-population` 会覆盖论文种群规模。LEMO-Dist 将种群分到各簇，每簇至少两个个体。PGA-VNS 在种群规模至少 4 时使用多个子种群。下面的命令在项目根目录执行。
 
 ```powershell
-python -m python.paper.audit python/paper/pilot.jsonl python/paper/pilot_fixed.jsonl
+python -m unittest python.paper.tests.test_baselines python.paper.tests.test_paper
+python -m python.paper.run code/ar_uav-uatr_ma_v1.0/map_ini/map_30_1.txt --variant seaa --iterations 2
+python -m python.paper.compare --eda-variant enhanced --baseline-policy random --maps code/ar_uav-uatr_ma_v1.0/map_ini/map_30_1.txt code/ar_uav-uatr_ma_v1.0/map_ini/map_60_1.txt --iterations 2 --output python/runs/compare-demo
+python -m python.paper.audit python/runs/compare-demo/paths.jsonl
 ```
 
-Gurobi 可直接求解的连续时间混合整数模型、变量和约束见 [数学规划模型](MIP.md)，程序入口为 mip.py。
+[配对入口](compare.py)对每个地图和优化种子按固定随机顺序串行运行选定的 EDA-UATR 版本（`--eda-variant full` 为默认，`--eda-variant enhanced` 启用增强版）和全部五种外部算法。默认实例种子 1、优化种子 1、EDA-UATR 使用 L27 的 C01、五种基线默认各用论文种群规模。可用 `--config`、`--design` 和 `--baseline-population` 调整。使用新的输出目录，运行中逐次保存 `runs.csv` 和可回放的 `paths.jsonl`。整批完成后生成 `by_map.csv` 和 `summary.csv`。差值为选定的 EDA-UATR 减去对应基线，正值代表 EDA-UATR 面积更大。胜平负按地图均值统计。新版汇总列使用 `eda_` 前缀，`eda_variant` 与 `baseline_policy` 记录两个版本选项。若有零代运行，汇总表的 `eda_zero_gens` 和 `baseline_zero_gens` 会标明次数，需查看实际耗时和初始解记录。
+
+以下示例仅检查合并运行计划。共 40 张图、5 个独立重复、6 种方法，1200 次求解的总预算为 30 小时。已经用 benchmark.py 跑完外部算法后，请用其 `--eda` 和 `--reference` 补跑配对，无需重新运行全部方法。
+
+```powershell
+$maps = (Get-ChildItem -LiteralPath 'code/ar_uav-uatr_ma_v1.0/map_ini' -File -Filter '*.txt').FullName
+python -m python.paper.compare --maps $maps --seeds 1 2 3 4 5 --config C01 --output python/runs/compare-all --dry-run
+```
+
+
+Gurobi 可直接求解的连续时间混合整数模型、变量和约束见 [数学规划模型](docs/MIP.md)，程序入口为 mip.py。

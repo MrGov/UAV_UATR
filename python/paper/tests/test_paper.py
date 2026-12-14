@@ -11,13 +11,13 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import torch
-from .schedule import SUPPLY_STATIONS, Point, read_map
-from . import calibrate
-from .exact import tiny_optimum
-from .learn import state, train_elites
-from .model import Schedule, replay
-from .run import checked_result
-from .solver import Solver
+from ..schedule import SUPPLY_STATIONS, Point, read_map
+from .. import calibrate
+from ..exact import tiny_optimum
+from ..learn import state, train_elites
+from ..model import Schedule, replay
+from ..run import checked_result
+from ..solver import Solver
 
 
 class PaperTests(unittest.TestCase):
@@ -103,7 +103,7 @@ class PaperTests(unittest.TestCase):
         checked_result(points, improved)
 
     def test_fixed_supply_stations(self):
-        path = Path(__file__).resolve().parents[2] / "code/ar_uav-uatr_ma_v1.0/map_ini/map_30_1.txt"
+        path = Path(__file__).resolve().parents[3] / "code/ar_uav-uatr_ma_v1.0/map_ini/map_30_1.txt"
         points = read_map(path, Random(1))
         other_seed = read_map(path, Random(2))
         archived = read_map(path, Random(1), stations=None)
@@ -115,7 +115,7 @@ class PaperTests(unittest.TestCase):
             self.assertAlmostEqual(p.distance, nearest**0.5, places=4)
 
     def test_real_map_variants(self):
-        path = Path(__file__).resolve().parents[2] / "code/ar_uav-uatr_ma_v1.0/map_ini/map_30_1.txt"
+        path = Path(__file__).resolve().parents[3] / "code/ar_uav-uatr_ma_v1.0/map_ini/map_30_1.txt"
         points = read_map(path, Random(1))
         for mode in ("full", "rule", "uniform"):
             best, gens = Solver(points, 1, 2, mode).run(1)
@@ -148,9 +148,13 @@ class PaperTests(unittest.TestCase):
                 calibrate.main()
                 calibrate.main()
                 solve.assert_called_once()
+                self.assertEqual(solve.call_args.kwargs["variant"], "enhanced")
             with (Path(output) / "runs.csv").open(encoding="utf-8-sig") as stream:
                 rows = list(csv.DictReader(stream))
             self.assertEqual([float(r["rpd_pct"]) for r in rows], [20.0, 0.0])
+            self.assertEqual(rows[0]["train_fraction"], "0.5")
+            self.assertEqual(rows[0]["actor"], "signed")
+            self.assertEqual(rows[0]["spray_s"], "1800")
 
 
 if __name__ == "__main__":
