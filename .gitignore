@@ -20,3 +20,4 @@ __pycache__/
 # The Python solver only needs the original instance files
 /code/ar_uav-uatr_ma_v1.0/*
 !/code/ar_uav-uatr_ma_v1.0/map_ini/
+!/code/ar_uav-uatr_ma_v1.0/map_ini_linked/

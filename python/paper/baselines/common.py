@@ -6,7 +6,7 @@ from random import Random
 from time import perf_counter
 
 from ..model import Schedule
-from ..schedule import DEADLINE, START, TYPES, WORK_RATE
+from ..schedule import deadline_for, START, TYPES, WORK_RATE
 from .settings import settings
 
 POLICIES = ("random", "arrival")
@@ -63,6 +63,7 @@ class Search:
         self.priorities = {}
         self.start = perf_counter()
         self.points = points
+        self.work_deadline = deadline_for(points)
         self.rng = Random(seed)
         self.size = population
         self.params = settings(self.name, points, population) if self.name else {}
@@ -104,7 +105,7 @@ class Search:
         # Reproduce the original arrival-based adapter for sensitivity checks.
         return {
             g: self.rng.randint(
-                min(self.limit[g], max(1, ceil(self.work[g] / DEADLINE))), self.limit[g]
+                min(self.limit[g], max(1, ceil(self.work[g] / self.work_deadline))), self.limit[g]
             )
             for g in self.fields
         }

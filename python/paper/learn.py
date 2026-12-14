@@ -4,7 +4,7 @@ import torch
 from torch.nn.utils.rnn import pad_sequence
 from torch import nn
 from torch.nn import functional as F
-from .schedule import TYPES, START, ENDURANCE, VOLUME, DEADLINE, SUPPLY_DISTANCE_SCALE
+from .schedule import TYPES, START, ENDURANCE, VOLUME, deadline_for, SUPPLY_DISTANCE_SCALE
 from .model import Schedule
 
 
@@ -43,7 +43,7 @@ def state(points, p, sol):
                 kind,
                 u.endurance / ENDURANCE,
                 u.volume / VOLUME,
-                1 - (last.end if last else 0) / DEADLINE,
+                1 - (last.end if last else 0) / deadline_for(points),
                 x / 2200,
                 y / 2200,
             ]

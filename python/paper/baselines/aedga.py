@@ -3,7 +3,7 @@
 from collections import defaultdict
 from math import ceil, dist
 
-from ..schedule import DEADLINE, START
+from ..schedule import START
 from .common import Search, elite, ox, rank
 
 
@@ -81,7 +81,7 @@ class AEDGA(Search):
                 block.append(g)
                 remaining.remove(g)
                 load += self.work[g] / widths[g]
-                feasible = [j for j in remaining if load + self.work[j] / widths[j] <= DEADLINE]
+                feasible = [j for j in remaining if load + self.work[j] / widths[j] <= self.work_deadline]
                 if not feasible:
                     break
                 h = pick(
@@ -97,7 +97,7 @@ class AEDGA(Search):
         blocks, load = [[]], 0
         for g in order:
             duration = self.work[g] / widths[g]
-            if blocks[-1] and load + duration > DEADLINE:
+            if blocks[-1] and load + duration > self.work_deadline:
                 blocks.append([])
                 load = 0
             blocks[-1].append(g)

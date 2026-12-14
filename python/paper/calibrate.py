@@ -10,7 +10,7 @@ from random import Random
 from statistics import mean
 
 from .enhanced import DEFAULT_ACTOR, DEFAULT_TRAIN_FRACTION
-from .schedule import read_map, ENDURANCE, VOLUME, TANK_CAPACITY_L, APPLICATION_L_PER_HA, WORK_RATE
+from .schedule import deadline_for, read_map, ENDURANCE, VOLUME, TANK_CAPACITY_L, APPLICATION_L_PER_HA, WORK_RATE
 from .run import instance_hash, run_once
 from .solver import Parameters
 
@@ -139,6 +139,7 @@ def calibrate(args):
                 plan.append(dict(
                     **metadata,
                     config_id=name, **asdict(configs[name]), map=path.name, map_size=len(points),
+                    work_deadline_s=deadline_for(points),
                     instance_seed=args.instance_seed, instance_hash=digest, seed=seed,
                     iterations=args.iterations or "", budget_seconds=seconds or "",
                 ))

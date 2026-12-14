@@ -25,6 +25,16 @@ class PaperTests(unittest.TestCase):
     def setUpClass(cls):
         torch.set_num_threads(1)
 
+    def test_deadline_uses_full_instance_size(self):
+        for n in (30, 60, 30):
+            points = [Point(i, 500, 300, 45000, 1, (0,), total=45000) for i in range(n)]
+            sol = Schedule()
+            self.assertEqual(sol.assign(points[0], [0], points), n == 60)
+            if n == 60:
+                self.assertAlmostEqual(sol.seq[0].end, 15000)
+                self.assertFalse(sol.assign(points[1], [0], points))
+                checked_result(points, sol)
+
     def test_supply_and_staggered_arrivals(self):
         points = [
             Point(0, 500, 300, 7200, 2, (0,), distance=100),

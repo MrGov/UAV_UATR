@@ -18,7 +18,7 @@ from ..learn import state, train_elites, forward_batch, train_batch
 from ..model import Schedule
 from .pilot_uatr import CONFIG, OUT, MAPS
 from ..run import checked_result
-from ..schedule import TYPES, WORK_RATE, DEADLINE, read_map
+from ..schedule import TYPES, WORK_RATE, deadline_for, read_map
 
 ARMS = ("enhanced", "batch", "extra_ls", "arrival")
 
@@ -44,7 +44,7 @@ class Arrival(EnhancedSolver):
             return
         candidates = [k for k, t in enumerate(TYPES) if t in p.types]
         ids = [k for _, k in sorted(sol.reachable(p, self.points, candidates))]
-        low = ceil(p.area / (WORK_RATE * DEADLINE))
+        low = ceil(p.area / (WORK_RATE * deadline_for(self.points)))
         cap = min(p.limit, len(ids))
         if low > cap:
             return

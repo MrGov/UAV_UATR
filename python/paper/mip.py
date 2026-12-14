@@ -15,7 +15,7 @@ from .schedule import (
     TYPES,
     WORK_RATE,
     FLIGHT_SPEED,
-    DEADLINE,
+    deadline_for,
     ENDURANCE,
     VOLUME,
     Point,
@@ -36,6 +36,7 @@ def demo():
 
 
 def build(points):
+    deadline = deadline_for(points)
     m = gp.Model("cooperative_field_scheduling")
     m.Params.FeasibilityTol = 1e-9
     m.Params.IntFeasTol = 1e-9
@@ -55,13 +56,13 @@ def build(points):
         if group not in groups:
             groups[group] = m.addVar(vtype=binary, name=f"field_{group[0]}")
         membership[i] = groups[group]
-    end = m.addVars(len(points), ub=DEADLINE, name="completion")
+    end = m.addVars(len(points), ub=deadline, name="completion")
     rank = m.addVars(len(points), ub=len(points), name="order")
     active, arrival, before, after, tank, remaining, witness, work = ({} for _ in range(8))
     for i, p in enumerate(points):
         d = p.distance / FLIGHT_SPEED
         c = min(VOLUME, ENDURANCE - 2 * d)
-        max_refills = 1 + ceil(DEADLINE / (c + 2 * d))
+        max_refills = 1 + ceil(deadline / (c + 2 * d))
         for k, t in enumerate(TYPES):
             if t not in p.types:
                 continue
@@ -71,12 +72,12 @@ def build(points):
 
             ik = (i, k)
             x = active[ik] = var("serve", vtype=binary)
-            a = arrival[ik] = var("arrival", ub=DEADLINE)
+            a = arrival[ik] = var("arrival", ub=deadline)
             b = before[ik] = var("arrival_energy", lb=d, ub=ENDURANCE)
             v = tank[ik] = var("arrival_volume", ub=VOLUME)
             b1 = after[ik] = var("exit_energy", ub=ENDURANCE)
             v1 = remaining[ik] = var("exit_volume", ub=VOLUME)
-            w = work[ik] = var("work", ub=DEADLINE)
+            w = work[ik] = var("work", ub=deadline)
             n = var("trips", vtype=GRB.INTEGER, ub=max_refills)
             refill = var("refilled", vtype=binary)
             saturated = var("saturated", vtype=binary)
@@ -91,7 +92,7 @@ def build(points):
             m.addConstr(n <= max_refills * refill)
             m.addConstr(refill <= x)
             m.addConstr(w >= EPS * x)
-            m.addConstr(w <= DEADLINE * x)
+            m.addConstr(w <= deadline * x)
             m.addConstr(last >= EPS * refill)
             m.addConstr((refill == 0) >> (last <= first))
             m.addConstr((refill == 0) >> (w == last))
@@ -112,7 +113,7 @@ def build(points):
         m.addConstr(gp.quicksum(active[q] for q in keys) <= p.limit * membership[i])
         m.addConstr(gp.quicksum(witness[q] for q in keys) >= membership[i])
         m.addConstr(gp.quicksum(work[q] for q in keys) * WORK_RATE == p.area * membership[i])
-        m.addConstr(end[i] <= DEADLINE * membership[i])
+        m.addConstr(end[i] <= deadline * membership[i])
 
     # Unit flows are open paths. Inactive vehicles have no depot arc.
     used = []

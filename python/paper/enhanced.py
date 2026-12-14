@@ -7,7 +7,7 @@ import torch
 
 from .learn import state, train_batch
 from .model import Schedule
-from .schedule import DEADLINE, TYPES, WORK_RATE
+from .schedule import deadline_for, TYPES, WORK_RATE
 from .solver import Solver
 
 
@@ -66,7 +66,7 @@ class EnhancedSolver(Solver):
         if not cap:
             return
         # A point cannot be covered by fewer UAVs even with zero travel/refill time.
-        minimum = ceil(p.area / (WORK_RATE * DEADLINE))
+        minimum = ceil(p.area / (WORK_RATE * deadline_for(self.points)))
         if minimum > cap:
             return
         count = min(cap, max(minimum, p.count))

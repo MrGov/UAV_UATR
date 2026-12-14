@@ -4,7 +4,7 @@ from math import atan2, ceil, isfinite, sqrt, tau
 from time import perf_counter
 
 from .common import Search, rank
-from ..schedule import DEADLINE, START, TYPES
+from ..schedule import START, TYPES
 
 
 def cycles(solution, owner):
@@ -91,7 +91,7 @@ class SEAA(Search):
             while factor <= 0:
                 factor = self.rng.gauss(self.params["load_mean"], self.params["load_sigma"])
             load = sum(self.work[g] / widths[g] for g in self.fields)
-            sectors = max(1, ceil(load / (DEADLINE * factor)))
+            sectors = max(1, ceil(load / (self.work_deadline * factor)))
             span = tau / sectors
             angle = i * span / self.size + self.rng.random() * self.params["angle_epsilon"]
             buckets = {}

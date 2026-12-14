@@ -17,7 +17,7 @@ from .baselines.common import POLICIES
 from .baselines.settings import settings
 from .enhanced import EnhancedSolver
 from .schedule import (
-    DEADLINE,
+    deadline_for,
     ENDURANCE,
     VOLUME,
     TYPES,
@@ -34,6 +34,7 @@ from .solver import Parameters, Solver
 INSTANCE_COLUMNS = (
     "instance",
     "task_size",
+    "work_deadline_s",
     "instance_no",
     "type_0_only",
     "type_1_only",
@@ -49,6 +50,7 @@ def instance_info(path, points):
     return dict(
         instance=path.stem,
         task_size=len(points),
+        work_deadline_s=deadline_for(points),
         instance_no=int(match[2]) if match else None,
         type_0_only=counts[(0,)],
         type_1_only=counts[(1,)],
@@ -79,7 +81,7 @@ def checked_result(points, best):
                 TYPES[k] not in p.types
                 or abs(v.start - end - travel) > 1e-6
                 or remaining < 0
-                or v.end > DEADLINE
+                or v.end > deadline_for(points)
                 or energy < leg - 1e-7
             ):
                 raise ValueError("Invalid visit")
@@ -114,7 +116,7 @@ def instance_hash(points, stations=SUPPLY_STATIONS):
         start=START,
         endurance=ENDURANCE,
         volume=VOLUME,
-        deadline=DEADLINE,
+        deadline=deadline_for(points),
         flight=FLIGHT_SPEED,
         rate=WORK_RATE,
     )

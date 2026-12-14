@@ -8,7 +8,6 @@ from pathlib import Path
 START = (500, 300)
 SUPPLY_STATIONS = ((500, 500), (1500, 500), (500, 1500), (1500, 1500))
 SUPPLY_DISTANCE_SCALE = hypot(500, 500)  # Center to corner of a 1,000-unit grid cell.
-DEADLINE = 10000
 ENDURANCE = 1200
 FLIGHT_SPEED = 10
 WORK_RATE = 3  # m²/s under the benchmark area convention
@@ -21,6 +20,11 @@ if VOLUME.is_integer():
 TYPES = (0,) * 7 + (1,) * 8
 # main.cpp reads column five as an eligibility code. Code 2 permits either type.
 ALLOWED_TYPES = {0: (0,), 1: (1,), 2: (0, 1)}
+
+
+def deadline_for(points):
+    """Work horizon in seconds, based on the original number of tasks."""
+    return 20000 if len(points) == 60 else 10000
 
 
 def f32(value):
@@ -133,6 +137,7 @@ def service(horizon, endurance, volume, leg):
 
 def assign_visit(seq, fleet, p, team, points):
     """Commit a visit only if the reachable crew finishes by the deadline."""
+    deadline = deadline_for(points)
     arrivals = []
     leg = p.distance / FLIGHT_SPEED
     if not 0 <= 2 * leg < ENDURANCE or p.area <= 0:
@@ -152,9 +157,9 @@ def assign_visit(seq, fleet, p, team, points):
     def supply(t):
         return sum(service(t - start, e, v, leg)[0] for _, start, e, v in arrivals if start < t)
 
-    if not arrivals or supply(DEADLINE) < need:
+    if not arrivals or supply(deadline) < need:
         return False
-    lo, hi = min(row[1] for row in arrivals), float(DEADLINE)
+    lo, hi = min(row[1] for row in arrivals), float(deadline)
     for _ in range(64):
         mid = (lo + hi) / 2
         if mid == lo or mid == hi:
