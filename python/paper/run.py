@@ -145,7 +145,7 @@ def run_once(
         solver = BASELINES[variant](
             points, seed, params.population, policy=baseline_policy
         )
-    elif variant == "field":
+    elif variant in ("field", "A4", "A5", "A6"):
         solver = FieldSolver(points, seed, variant=variant, **asdict(params))
     elif variant == "enhanced":
         solver = EnhancedSolver(points, seed, variant=variant, **asdict(params))

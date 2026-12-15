@@ -22,6 +22,7 @@ from .schedule import (
 class FieldSolver(EnhancedSolver):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.rank_weight = 0 if self.variant == "A5" else 50
         self.horizon = deadline_for(self.points)
         self.training_deadline = float("inf")
         self.owner = {i: g for g, group in self.groups.items() for i in group}
@@ -79,12 +80,15 @@ class FieldSolver(EnhancedSolver):
             learn
             and len(options) > width
             and self.rng.random() >= self.params.exploration_prob
+            # A6 must consume the same exploration draw as A5.
+            and self.model is not None
         ):
             with torch.no_grad():
                 scores = self.model(state(self.points, p, sol))[0].tolist()
             order = sorted(options, key=lambda x: -scores[x[1]])
             ranks = {k: pos for pos, (_, k, _) in enumerate(order)}
-            options.sort(key=lambda x: x[0] + 50 * ranks[x[1]] / len(ranks))
+            # A5 still pays for inference and ranking. Ties follow stable UAV order.
+            options.sort(key=lambda x: x[0] + self.rank_weight * ranks[x[1]] / len(ranks))
         else:
             options.sort()
         # Extend the team only until its actual remaining capacity covers this point.

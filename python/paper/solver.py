@@ -39,7 +39,7 @@ class Solver:
         self.length = 1
         self.groups = {min((p.id, *p.related)): sorted((p.id, *p.related)) for p in points}
         self.model = None
-        if variant != "rule":
+        if variant not in ("rule", "A6"):
             torch.manual_seed(seed)
             self.model = UATR().eval()
             self.opt = torch.optim.Adam(self.model.parameters(), lr=self.params.adam_lr)
@@ -109,7 +109,7 @@ class Solver:
 
     def update(self, elites):
         self.length = max(1, self.length, max(len(s.seq) for s in elites))
-        if self.variant != "uniform":
+        if self.variant not in ("uniform", "A4"):
             counts = torch.zeros_like(self.q)
             for s in elites:
                 for p in s.seq:

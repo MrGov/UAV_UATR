@@ -317,8 +317,8 @@ def run_pending(pending, instances, args, record):
                 record(i, job, row)
 
 
-def run_batch(args):
-    instances, plan = make_plan(args)
+def run_batch(args, prepared=None):
+    instances, plan = make_plan(args) if prepared is None else prepared
     jobs = plan["jobs"]
     seconds = sum(job["budget_seconds"] for job in jobs)
     print(
@@ -459,6 +459,7 @@ def run_batch(args):
             f"Verified {len(rows)} trials in {output}. Zero generations: "
             f"{sum(r['generations'] == 0 for r in rows)}"
         )
+        return rows
 
 
 def main():
